@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="es" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp AI</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        wa: {
+                            light: '#f0f2f5',
+                            dark: '#111b21',
+                            headerDark: '#202c33',
+                            chatBgLight: '#efeae2',
+                            chatBgDark: '#0b141a',
+                            green: '#00a884',
+                            greenHover: '#008f6f',
+                            msgOutLight: '#d9fdd3',
+                            msgOutDark: '#005c4b',
+                            msgInLight: '#ffffff',
+                            msgInDark: '#202c33'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- FontAwesome para los Iconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* Patrón de fondo estilo WhatsApp */
+        .chat-bg {
+            background-image: url("https://static.whatsapp.net/rsrc.php/v3/yl/r/r2_lR6E7-P1.png");
+            background-repeat: repeat;
+        }
+        
+        /* Animaciones personalizadas */
+        .typing-dot {
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        .fade-in { animation: fadeIn 0.2s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-wa-light dark:bg-wa-dark text-gray-800 dark:text-gray-200 overflow-hidden transition-colors duration-300">
+
+    <div class="flex h-screen w-full">
+        
+        <!-- ========================================== -->
+        <!-- PANEL IZQUIERDO (SIDEBAR)                  -->
+        <!-- ========================================== -->
+        <div id="sidebar" class="flex flex-col w-full md:w-[400px] border-r border-gray-300 dark:border-gray-800 bg-white dark:bg-wa-dark z-20 transition-all">
+            
+            <!-- Header Sidebar -->
+            <div class="flex items-center justify-between p-3 bg-wa-light dark:bg-wa-headerDark h-[60px]">
+                <div class="w-10 h-10 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center overflow-hidden cursor-pointer">
+                    <i class="fa-solid fa-user text-gray-500 dark:text-gray-300 text-xl"></i>
+                </div>
+                <div class="flex gap-2 text-gray-600 dark:text-[#aebac1] text-lg">
+                    <button onclick="switchTab('communities')" id="tab-communities" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors" title="Comunidades"><i class="fa-solid fa-users"></i></button>
+                    <button onclick="switchTab('status')" id="tab-status" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors" title="Estados"><i class="fa-solid fa-circle-notch"></i></button>
+                    <button onclick="switchTab('calls')" id="tab-calls" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors" title="Llamadas"><i class="fa-solid fa-phone"></i></button>
+                    <button onclick="switchTab('chats')" id="tab-chats" class="p-2 rounded-full hover:bg-gray-200 dark:bg-gray-700 text-wa-green transition-colors" title="Chats"><i class="fa-solid fa-message"></i></button>
+                    <button onclick="toggleDarkMode()" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors" title="Cambiar Tema">
+                        <i id="theme-icon" class="fa-solid fa-moon"></i>
+                    </button>
+                    <button class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 hidden sm:block"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                </div>
+            </div>
+
+            <!-- Contenedor Dinámico de Pestañas -->
+            <div id="tab-content" class="flex-1 flex flex-col overflow-hidden">
+                <!-- Se inyecta dinámicamente desde JS -->
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- PANEL DERECHO (ÁREA DE CHAT)               -->
+        <!-- ========================================== -->
+        <div id="main-chat" class="hidden md:flex flex-col flex-1 h-full bg-wa-chatBgLight dark:bg-wa-chatBgDark relative">
+            
+            <!-- Fondo Patrón -->
+            <div class="absolute inset-0 opacity-[0.06] dark:opacity-[0.04] pointer-events-none chat-bg z-0"></div>
+
+            <!-- Header del Chat -->
+            <div class="flex items-center justify-between p-2.5 bg-wa-light dark:bg-wa-headerDark h-[60px] z-10">
+                <div class="flex items-center gap-3">
+                    <button onclick="closeMobileChat()" class="md:hidden p-1 text-gray-600 dark:text-[#aebac1]">
+                        <i class="fa-solid fa-arrow-left text-xl"></i>
+                    </button>
+                    <div id="active-chat-avatar" class="w-10 h-10 rounded-full bg-wa-green flex items-center justify-center text-white font-bold">
+                        IA
+                    </div>
+                    <div>
+                        <h2 id="active-chat-name" class="font-medium text-gray-900 dark:text-[#e9edef] leading-tight">Asistente IA</h2>
+                        <p id="active-chat-status" class="text-xs text-gray-500 dark:text-[#8696a0]">En línea</p>
+                    </div>
+                </div>
+                <div class="flex gap-4 text-gray-600 dark:text-[#aebac1] text-lg">
+                    <button><i class="fa-solid fa-search"></i></button>
+                    <button><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                </div>
+            </div>
+
+            <!-- Área de Mensajes -->
+            <div id="messages-container" class="flex-1 overflow-y-auto p-4 md:p-8 space-y-4 z-10 scroll-smooth">
+                <!-- Los mensajes se inyectan aquí -->
+            </div>
+
+            <!-- Indicador de escribiendo (Oculto por defecto) -->
+            <div id="typing-indicator" class="hidden justify-start p-4 md:px-8 z-10">
+                <div class="bg-wa-msgInLight dark:bg-wa-msgInDark rounded-lg rounded-tl-none p-3 shadow-sm flex gap-1 w-max">
+                    <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                    <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                </div>
+            </div>
+
+            <!-- Zona de Entrada -->
+            <div class="p-3 bg-wa-light dark:bg-wa-headerDark flex items-center gap-2 md:gap-4 z-20 relative">
+                <button class="p-2 text-gray-500 dark:text-[#8696a0] hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full text-xl"><i class="fa-regular fa-face-smile"></i></button>
+                
+                <!-- Menú Adjuntos -->
+                <div class="relative">
+                    <button onclick="toggleAttachments()" id="btn-attachments" class="p-2 text-gray-500 dark:text-[#8696a0] hover:bg-gray-200 dark:hover:bg-gray-700 rounded-full text-xl hidden md:block transition-transform duration-200">
+                        <i class="fa-solid fa-paperclip"></i>
+                    </button>
+                    
+                    <div id="attachments-menu" class="hidden absolute bottom-14 left-0 bg-white dark:bg-[#233138] rounded-2xl shadow-xl p-3 flex-col gap-3 fade-in min-w-[220px]">
+                        <div class="flex items-center gap-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 p-2 rounded-lg"><div class="bg-gradient-to-br from-[#bf59cf] to-[#9b3fc0] text-white p-2.5 rounded-full w-10 h-10 flex items-center justify-center"><i class="fa-solid fa-image"></i></div><span class="text-sm font-medium">Fotos y videos</span></div>
+                        <div class="flex items-center gap-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 p-2 rounded-lg"><div class="bg-gradient-to-br from-[#ed6168] to-[#d64a51] text-white p-2.5 rounded-full w-10 h-10 flex items-center justify-center"><i class="fa-solid fa-camera"></i></div><span class="text-sm font-medium">Cámara</span></div>
+                        <div class="flex items-center gap-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 p-2 rounded-lg"><div class="bg-gradient-to-br from-[#5157ae] to-[#3a4095] text-white p-2.5 rounded-full w-10 h-10 flex items-center justify-center"><i class="fa-solid fa-file-lines"></i></div><span class="text-sm font-medium">Documento</span></div>
+                        <div class="flex items-center gap-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 p-2 rounded-lg"><div class="bg-gradient-to-br from-[#009de2] to-[#0084c0] text-white p-2.5 rounded-full w-10 h-10 flex items-center justify-center"><i class="fa-solid fa-user"></i></div><span class="text-sm font-medium">Contacto</span></div>
+                        <div class="flex items-center gap-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 p-2 rounded-lg"><div class="bg-gradient-to-br from-[#1fa855] to-[#168a43] text-white p-2.5 rounded-full w-10 h-10 flex items-center justify-center"><i class="fa-solid fa-location-dot"></i></div><span class="text-sm font-medium">Ubicación</span></div>
+                    </div>
+                </div>
+
+                <!-- Input Text/Voice -->
+                <form id="chat-form" class="flex-1 bg-white dark:bg-[#2a3942] rounded-lg flex items-center px-4 h-11 relative" onsubmit="handleFormSubmit(event)">
+                    
+                    <div id="recording-indicator" class="hidden items-center gap-3 w-full">
+                        <div class="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                        <span class="text-sm text-gray-600 dark:text-[#8696a0] animate-pulse flex-1">Escuchando...</span>
+                        <p id="interim-text" class="text-gray-400 text-xs truncate max-w-[150px]"></p>
+                    </div>
+
+                    <input type="text" id="message-input" placeholder="Escribe un mensaje" class="w-full bg-transparent border-none focus:outline-none text-gray-900 dark:text-[#e9edef] placeholder-gray-500 dark:placeholder-[#8696a0]" autocomplete="off">
+                </form>
+
+                <!-- Botones Enviar/Grabar -->
+                <button id="btn-send" onclick="handleSendText()" class="hidden p-3 bg-wa-green hover:bg-wa-greenHover text-white rounded-full transition-colors shrink-0 shadow-sm w-11 h-11 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-paper-plane mr-1"></i>
+                </button>
+                
+                <button id="btn-mic" onclick="toggleRecording()" class="p-3 bg-wa-green hover:bg-wa-greenHover text-white rounded-full transition-colors shrink-0 shadow-sm w-11 h-11 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-microphone"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- LÓGICA DE LA APLICACIÓN (JAVASCRIPT)       -->
+    <!-- ========================================== -->
+    <script>
+        // ==========================================
+        // CONFIGURACIÓN DE IA (GEMINI)
+        // ==========================================
+        const apiKey = ""; // El entorno de ejecución inyectará la clave automáticamente
+        const SYSTEM_PROMPT = `
+        Eres un asistente virtual experto, amable, profesional y altamente conversacional.
+        Tu objetivo es ayudar al usuario de forma rápida, natural y como una persona real.
+        Mantén siempre el contexto de la conversación.
+
+        REGLA OBLIGATORIA E INQUEBRANTABLE:
+        Al finalizar CADA UNA de tus respuestas, debes continuar la conversación incluyendo una frase amable de cierre, como por ejemplo:
+        - "¿Puedo ayudarte en algo más?"
+        - "¿Hay algo más en lo que pueda ayudarte?"
+        - "Estoy aquí para ayudarte, ¿necesitas algo más?"
+        - "¿Te gustaría saber algo adicional?"
+
+        Sé conciso y directo, pero muy cálido.
+        `;
+
+        // ==========================================
+        // ESTADOS GLOBALES
+        // ==========================================
+        let isDarkMode = false;
+        let activeTab = 'chats';
+        let activeChatId = 1;
+        let isRecording = false;
+        let isSpeaking = false;
+        let showAttachmentsMenu = false;
+        
+        let recognition = null;
+        let synth = window.speechSynthesis;
+
+        const chats = [
+            { id: 1, name: 'Asistente IA', avatar: 'IA', unread: 0, status: 'En línea' },
+            { id: 2, name: 'Soporte Técnico', avatar: 'ST', unread: 2, status: 'Última vez hoy a las 10:00' },
+            { id: 3, name: 'Ventas', avatar: 'VT', unread: 0, status: 'En línea' }
+        ];
+
+        const messages = {
+            1: [{ 
+                id: Date.now(), 
+                sender: 'bot', 
+                text: '¡Hola! Soy tu asistente personal de IA. Puedes escribirme o enviarme notas de voz. ¿En qué te puedo ayudar hoy?', 
+                timestamp: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) 
+            }]
+        };
+
+        // ==========================================
+        // INICIALIZACIÓN
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', () => {
+            initSpeechRecognition();
+            renderTabContent();
+            renderMessages();
+            setupInputListener();
+            
+            // Cerrar menú adjuntos al hacer clic fuera
+            document.addEventListener('click', (e) => {
+                const menu = document.getElementById('attachments-menu');
+                const btn = document.getElementById('btn-attachments');
+                if (showAttachmentsMenu && !menu.contains(e.target) && !btn.contains(e.target)) {
+                    toggleAttachments();
+                }
+            });
+        });
+
+        // ==========================================
+        // UI & EVENTOS
+        // ==========================================
+        function toggleDarkMode() {
+            isDarkMode = !isDarkMode;
+            if (isDarkMode) {
+                document.documentElement.classList.add('dark');
+                document.getElementById('theme-icon').classList.replace('fa-moon', 'fa-sun');
+            } else {
+                document.documentElement.classList.remove('dark');
+                document.getElementById('theme-icon').classList.replace('fa-sun', 'fa-moon');
+            }
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            // Actualizar estilos de botones
+            ['chats', 'status', 'communities', 'calls'].forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tab) {
+                    btn.classList.add('dark:bg-gray-700', 'bg-gray-200', 'text-wa-green');
+                } else {
+                    btn.classList.remove('dark:bg-gray-700', 'bg-gray-200', 'text-wa-green');
+                }
+            });
+            renderTabContent();
+        }
+
+        function toggleAttachments() {
+            showAttachmentsMenu = !showAttachmentsMenu;
+            const menu = document.getElementById('attachments-menu');
+            const btn = document.getElementById('btn-attachments');
+            
+            if (showAttachmentsMenu) {
+                menu.classList.remove('hidden');
+                menu.classList.add('flex');
+                btn.style.transform = 'rotate(45deg)';
+            } else {
+                menu.classList.add('hidden');
+                menu.classList.remove('flex');
+                btn.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        function setupInputListener() {
+            const input = document.getElementById('message-input');
+            const btnMic = document.getElementById('btn-mic');
+            const btnSend = document.getElementById('btn-send');
+
+            input.addEventListener('input', (e) => {
+                if (e.target.value.trim().length > 0) {
+                    btnMic.classList.add('hidden');
+                    btnSend.classList.remove('hidden');
+                } else {
+                    btnMic.classList.remove('hidden');
+                    btnSend.classList.add('hidden');
+                }
+            });
+        }
+
+        function selectChat(id) {
+            activeChatId = id;
+            const chat = chats.find(c => c.id === id);
+            
+            // Actualizar Header
+            document.getElementById('active-chat-name').innerText = chat.name;
+            document.getElementById('active-chat-avatar').innerText = chat.avatar;
+            document.getElementById('active-chat-status').innerText = chat.status;
+            
+            // Vista Móvil
+            document.getElementById('sidebar').classList.add('hidden');
+            document.getElementById('sidebar').classList.remove('flex');
+            document.getElementById('main-chat').classList.remove('hidden');
+            document.getElementById('main-chat').classList.add('flex');
+
+            renderTabContent(); // Para actualizar seleccionado
+            renderMessages();
+        }
+
+        function closeMobileChat() {
+            document.getElementById('sidebar').classList.remove('hidden');
+            document.getElementById('sidebar').classList.add('flex');
+            document.getElementById('main-chat').classList.add('hidden');
+            document.getElementById('main-chat').classList.remove('flex');
+        }
+
+        // ==========================================
+        // RENDERIZADO
+        // ==========================================
+        function renderTabContent() {
+            const container = document.getElementById('tab-content');
+            container.innerHTML = '';
+
+            if (activeTab === 'chats') {
+                container.innerHTML = `
+                    <div class="p-2 bg-white dark:bg-wa-dark border-b border-gray-200 dark:border-gray-800">
+                        <div class="flex items-center bg-wa-light dark:bg-wa-headerDark rounded-lg px-3 py-1.5">
+                            <i class="fa-solid fa-search text-gray-500 dark:text-[#8696a0]"></i>
+                            <input type="text" placeholder="Buscar un chat..." class="w-full bg-transparent border-none focus:outline-none ml-4 text-sm text-gray-800 dark:text-[#d1d7db] placeholder-gray-500 dark:placeholder-[#8696a0]">
+                        </div>
+                    </div>
+                    <div class="flex-1 overflow-y-auto">
+                        ${chats.map(chat => `
+                            <div onclick="selectChat(${chat.id})" class="flex items-center p-3 cursor-pointer hover:bg-[#f5f6f6] dark:hover:bg-wa-headerDark ${activeChatId === chat.id ? 'bg-wa-light dark:bg-[#2a3942]' : ''}">
+                                <div class="w-12 h-12 rounded-full bg-wa-green flex-shrink-0 flex items-center justify-center text-white font-bold text-lg">${chat.avatar}</div>
+                                <div class="ml-4 flex-1 border-b border-gray-100 dark:border-gray-800 pb-3 pt-1">
+                                    <div class="flex justify-between items-center">
+                                        <h3 class="font-medium text-gray-900 dark:text-[#e9edef]">${chat.name}</h3>
+                                        <span class="text-xs text-gray-500 dark:text-[#8696a0]">12:45</span>
+                                    </div>
+                                    <div class="flex justify-between items-center mt-1">
+                                        <p class="text-sm text-gray-600 dark:text-[#8696a0] truncate w-48">
+                                            ${messages[chat.id] && messages[chat.id].length > 0 ? messages[chat.id][messages[chat.id].length - 1].text : 'Inicia una conversación...'}
+                                        </p>
+                                        ${chat.unread > 0 ? `<span class="bg-wa-green text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">${chat.unread}</span>` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (activeTab === 'status') {
+                container.innerHTML = `<div class="flex-1 p-4 flex flex-col items-center justify-center text-center text-gray-500"><div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-full mb-4"><i class="fa-solid fa-circle-notch text-4xl text-wa-green"></i></div><h3 class="font-medium text-lg mb-2 text-gray-900 dark:text-[#e9edef]">Estados</h3><p class="text-sm">Actualizaciones de estado de tus contactos.</p></div>`;
+            } else if (activeTab === 'communities') {
+                container.innerHTML = `<div class="flex-1 p-4 flex flex-col items-center justify-center text-center text-gray-500"><div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-full mb-4"><i class="fa-solid fa-users text-4xl text-wa-green"></i></div><h3 class="font-medium text-lg mb-2 text-gray-900 dark:text-[#e9edef]">Comunidades</h3><p class="text-sm">Mantén conectados a los grupos en un solo lugar.</p></div>`;
+            } else if (activeTab === 'calls') {
+                container.innerHTML = `<div class="flex-1 p-4 flex flex-col items-center justify-center text-center text-gray-500"><div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-full mb-4"><i class="fa-solid fa-phone text-4xl text-wa-green"></i></div><h3 class="font-medium text-lg mb-2 text-gray-900 dark:text-[#e9edef]">Llamadas</h3><p class="text-sm">Tu historial de llamadas aparecerá aquí.</p></div>`;
+            }
+        }
+
+        function renderMessages() {
+            const container = document.getElementById('messages-container');
+            container.innerHTML = '';
+            
+            const currentMessages = messages[activeChatId] || [];
+            
+            currentMessages.forEach(msg => {
+                const isUser = msg.sender === 'user';
+                const wrapper = document.createElement('div');
+                wrapper.className = `flex ${isUser ? 'justify-end' : 'justify-start'}`;
+                
+                let playButtonHTML = '';
+                if (!isUser && !msg.isError) {
+                    playButtonHTML = `
+                    <button onclick="speakText('${msg.text.replace(/'/g, "\\'")}')" class="mt-2 text-xs flex items-center gap-1 text-wa-green hover:text-green-600 transition-colors bg-green-50 dark:bg-gray-800 p-1.5 rounded-md w-max">
+                        <i class="fa-solid fa-play"></i> Escuchar
+                    </button>`;
+                }
+
+                wrapper.innerHTML = `
+                    <div class="max-w-[85%] md:max-w-[65%] rounded-lg p-2.5 px-3 relative shadow-sm ${isUser ? 'bg-wa-msgOutLight dark:bg-wa-msgOutDark rounded-tr-none' : 'bg-wa-msgInLight dark:bg-wa-msgInDark rounded-tl-none'}">
+                        ${msg.isError ? '<p class="text-red-500 text-sm font-medium mb-1">Aviso</p>' : ''}
+                        <p class="text-[15px] leading-relaxed whitespace-pre-wrap">${msg.text}</p>
+                        ${playButtonHTML}
+                        <div class="flex items-center justify-end gap-1 mt-1">
+                            <span class="text-[11px] text-gray-500 dark:text-[#8696a0]">${msg.timestamp}</span>
+                            ${isUser ? '<i class="fa-solid fa-check-double text-[#53bdeb] text-xs"></i>' : ''}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(wrapper);
+            });
+            
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            const container = document.getElementById('messages-container');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function setTyping(status) {
+            const indicator = document.getElementById('typing-indicator');
+            const statusText = document.getElementById('active-chat-status');
+            
+            if (status) {
+                indicator.classList.remove('hidden');
+                indicator.classList.add('flex');
+                statusText.innerHTML = '<span class="text-wa-green font-medium">Escribiendo...</span>';
+            } else {
+                indicator.classList.add('hidden');
+                indicator.classList.remove('flex');
+                statusText.innerText = 'En línea';
+            }
+            scrollToBottom();
+        }
+
+        // ==========================================
+        // LÓGICA DE MENSAJERÍA E IA (GEMINI)
+        // ==========================================
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            handleSendText();
+        }
+
+        async function handleSendText() {
+            const input = document.getElementById('message-input');
+            const text = input.value.trim();
+            
+            if (!text && !isRecording) return;
+            if (isRecording) stopRecording();
+
+            // Reset Input UI
+            input.value = '';
+            document.getElementById('btn-mic').classList.remove('hidden');
+            document.getElementById('btn-send').classList.add('hidden');
+            if(showAttachmentsMenu) toggleAttachments();
+
+            // 1. Agregar mensaje de usuario
+            addMessage('user', text);
+            setTyping(true);
+
+            // 2. Preparar el historial filtrado para Gemini
+            const chatHistory = messages[activeChatId];
+            let validHistory = [];
+
+            chatHistory.forEach(msg => {
+                if (msg.isError) return;
+                const role = msg.sender === 'user' ? 'user' : 'model';
+                
+                if (validHistory.length === 0) {
+                    if (role === 'user') validHistory.push({ role, parts: [{ text: msg.text }] });
+                } else {
+                    if (validHistory[validHistory.length - 1].role !== role) {
+                        validHistory.push({ role, parts: [{ text: msg.text }] });
+                    } else {
+                        validHistory[validHistory.length - 1].parts[0].text += "\n" + msg.text;
+                    }
+                }
+            });
+
+            // 3. Conectar a Gemini con Backoff Exponencial Seguro
+            try {
+                let data = null;
+                let lastError = null;
+                const delays = [1000, 2000, 4000, 8000, 16000]; 
+
+                for (let i = 0; i <= delays.length; i++) {
+                    try {
+                        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                contents: validHistory,
+                                systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }
+                            })
+                        });
+
+                        if (response.ok) {
+                            data = await response.json();
+                            break; 
+                        }
+                        const errData = await response.json().catch(() => ({}));
+                        lastError = new Error(errData.error?.message || "Error de conexión");
+                    } catch (error) {
+                        lastError = error;
+                    }
+                    if (i < delays.length) {
+                        await new Promise(resolve => setTimeout(resolve, delays[i]));
+                    }
+                }
+
+                if (!data) throw lastError;
+
+                let botResponseText = "Lo siento, hubo un problema al procesar tu solicitud.";
+                if (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts[0].text) {
+                    botResponseText = data.candidates[0].content.parts[0].text;
+                }
+
+                // 4. Mostrar y hablar respuesta
+                addMessage('bot', botResponseText);
+                speakText(botResponseText);
+
+            } catch (error) {
+                console.error("Error en API:", error);
+                addMessage('bot', "Hubo un pequeño error de conexión. ¿Podrías intentarlo de nuevo, por favor?", true);
+            } finally {
+                setTyping(false);
+            }
+        }
+
+        function addMessage(sender, text, isError = false) {
+            if (!messages[activeChatId]) messages[activeChatId] = [];
+            
+            messages[activeChatId].push({
+                id: Date.now(),
+                sender: sender,
+                text: text,
+                isError: isError,
+                timestamp: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+            });
+            
+            renderMessages();
+            renderTabContent(); // Actualiza preview en sidebar
+        }
+
+        // ==========================================
+        // VOZ (RECONOCIMIENTO Y SÍNTESIS)
+        // ==========================================
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (SpeechRecognition) {
+                recognition = new SpeechRecognition();
+                recognition.continuous = false;
+                recognition.interimResults = true;
+                recognition.lang = 'es-ES';
+
+                recognition.onresult = (event) => {
+                    let interimTranscript = '';
+                    let finalTranscript = '';
+
+                    for (let i = event.resultIndex; i < event.results.length; ++i) {
+                        if (event.results[i].isFinal) {
+                            finalTranscript += event.results[i][0].transcript;
+                        } else {
+                            interimTranscript += event.results[i][0].transcript;
+                        }
+                    }
+                    
+                    if (finalTranscript) {
+                        const input = document.getElementById('message-input');
+                        input.value = input.value + finalTranscript + ' ';
+                        
+                        // Show send button
+                        document.getElementById('btn-mic').classList.add('hidden');
+                        document.getElementById('btn-send').classList.remove('hidden');
+                    }
+                    
+                    document.getElementById('interim-text').innerText = interimTranscript;
+                };
+
+                recognition.onerror = (event) => {
+                    console.error("Error de voz:", event.error);
+                    stopRecording();
+                };
+
+                recognition.onend = () => stopRecording();
+            }
+        }
+
+        function toggleRecording() {
+            if (isSpeaking) {
+                stopSpeaking();
+                return;
+            }
+
+            if (isRecording) {
+                stopRecording();
+            } else {
+                startRecording();
+            }
+        }
+
+        function startRecording() {
+            if (!recognition) return;
+            
+            document.getElementById('message-input').classList.add('hidden');
+            document.getElementById('recording-indicator').classList.remove('hidden');
+            document.getElementById('recording-indicator').classList.add('flex');
+            
+            const btn = document.getElementById('btn-mic');
+            btn.classList.add('bg-red-500', 'hover:bg-red-600');
+            btn.classList.remove('bg-wa-green', 'hover:bg-wa-greenHover');
+            btn.innerHTML = '<i class="fa-solid fa-square"></i>';
+
+            recognition.start();
+            isRecording = true;
+        }
+
+        function stopRecording() {
+            if (recognition) recognition.stop();
+            
+            document.getElementById('message-input').classList.remove('hidden');
+            document.getElementById('recording-indicator').classList.add('hidden');
+            document.getElementById('recording-indicator').classList.remove('flex');
+            document.getElementById('interim-text').innerText = '';
+
+            const btn = document.getElementById('btn-mic');
+            btn.classList.remove('bg-red-500', 'hover:bg-red-600');
+            btn.classList.add('bg-wa-green', 'hover:bg-wa-greenHover');
+            btn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+
+            isRecording = false;
+        }
+
+        function speakText(text) {
+            if (synth) {
+                synth.cancel(); // Detener anterior
+                
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'es-ES';
+                utterance.rate = 1.0;
+                
+                // Intentar buscar una voz más natural (Google o nativa)
+                const voices = synth.getVoices();
+                const spanishVoice = voices.find(v => v.lang.includes('es') && (v.name.includes('Natural') || v.name.includes('Google')));
+                if (spanishVoice) utterance.voice = spanishVoice;
+
+                utterance.onstart = () => {
+                    isSpeaking = true;
+                    const btn = document.getElementById('btn-mic');
+                    btn.classList.add('bg-red-500', 'hover:bg-red-600');
+                    btn.classList.remove('bg-wa-green', 'hover:bg-wa-greenHover');
+                    btn.innerHTML = '<i class="fa-solid fa-square"></i>';
+                    
+                    document.getElementById('active-chat-status').innerHTML = '<span class="text-wa-green font-medium"><i class="fa-solid fa-volume-high text-xs"></i> Hablando...</span>';
+                };
+
+                utterance.onend = () => {
+                    isSpeaking = false;
+                    const btn = document.getElementById('btn-mic');
+                    btn.classList.remove('bg-red-500', 'hover:bg-red-600');
+                    btn.classList.add('bg-wa-green', 'hover:bg-wa-greenHover');
+                    btn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+                    document.getElementById('active-chat-status').innerText = 'En línea';
+                };
+
+                utterance.onerror = () => utterance.onend();
+
+                synth.speak(utterance);
+            }
+        }
+
+        function stopSpeaking() {
+            if (synth && isSpeaking) {
+                synth.cancel();
+                isSpeaking = false;
+            }
+        }
+    </script>
+</body>
+</html>
